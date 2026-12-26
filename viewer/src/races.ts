@@ -245,7 +245,7 @@ export class Races {
       obstaclesStand: () => host.obstaclesStand(),
       rumble: (strong, weak, ms, d) => host.rumble(strong, weak, ms, d),
       best: (a) => this.bestOf(a),
-      started: (a) => host.onRun?.({ type: 'go', ...a.begin() }),
+      started: (a) => void (a.together || host.onRun?.({ type: 'go', ...a.begin() })),
       gates: () => {
         this.sceneDirty = false;
         this.styleGates();

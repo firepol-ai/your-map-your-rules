@@ -24,6 +24,7 @@ async function start() {
   const [first, second] = [0, 1].map(() => new Driving({ roads, obstacles: { pushOut: () => undefined }, terrainHeightAt: () => 0 })) as [Driving, Driving];
   second.kind = 'kart';
   const notes: string[] = [];
+  const notices: string[] = [];
   const store = new MemoryUserStore();
   const host: Partial<RacesHost> = {
     store, parent: new FakeNode('div') as unknown as HTMLElement, stamp: STAMP, scene: new Group(), world: new CompositeWorld(),
@@ -31,6 +32,7 @@ async function start() {
     split: () => true, others: () => [], player: () => ({ x: 0, y: 0, z: 0, yaw: 0, driving: true }), vehicle: () => first.kind,
     note: (text) => void notes.push(text), hint: () => '', startKeys: () => ({ key: '', pad: '' }), ghostOn: () => false, startsShown: () => true,
     rulesChanged: () => void told.push(all.obstacleMode), trees: () => true, realistic: () => false, obstaclesStand: () => false, rumble: () => undefined,
+    onRun: (e) => void notices.push(e.type),
     roadGraph: () => roads, roadLinesAt: async () => [],
   };
   const all = new Races(host as RacesHost);
@@ -39,7 +41,7 @@ async function start() {
   all.attach(first);
   const race = { ...newRace('sample', STAMP), id: 'sample', start: { x: 0, z: 0, yaw: 0 }, finish: { x: 0, z: -300, yaw: 0 } };
   const runs = all.startTogether(race, [first, second].map((driving) => ({ driving, driver: undefined })), () => [{ x: -2, z: 5, yaw: 0 }, { x: 2, z: 5, yaw: 0 }])!;
-  return { all, first, second, runs, notes, told, race, rules: () => [first.vehicle.raceRules, second.vehicle.raceRules] };
+  return { all, first, second, runs, notes, notices, told, race, rules: () => [first.vehicle.raceRules, second.vehicle.raceRules] };
 }
 
 test('both vehicles stand on the ground of a race, and who gives up drives freely again', async () => {
@@ -51,6 +53,18 @@ test('both vehicles stand on the ground of a race, and who gives up drives freel
   assert.equal(all.raceRules, true, 'the race goes on');
   all.abort('');
   assert.deepEqual(rules(), [false, false]);
+});
+
+test('a host is told nothing of a race for two, also when a vehicle moves before "go"', async () => {
+  const { all, first, second, notices } = await start();
+  for (const d of [first, second])
+    for (const z of [-20, -299, -301]) {
+      d.vehicle.position.set(0, 0, z);
+      d.onStep!(1 / 60);
+    }
+  all.abort('');
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual(notices, []);
 });
 
 test('who is at the finish drives freely, the other one is still in the race', async () => {
