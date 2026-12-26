@@ -67,9 +67,11 @@ test('a race together: a countdown for both, the gap at a checkpoint, who has wo
   test.slow();
   await twoAtStart(game);
   await game.vt((vt) => {
-    const w = window as unknown as { told: string[] };
+    const w = window as unknown as { told: string[]; states: boolean[][] };
     w.told = [];
+    w.states = [];
     for (const e of ['raceReady', 'raceStarted', 'raceFinished', 'raceAborted']) vt.plugins.events.on(e, () => w.told.push(e));
+    vt.plugins.events.on('splitScreenChanged', (e: { on: boolean; racing: boolean }) => w.states.push([e.on, e.racing]));
     const ask = vt.plugins.beforeRun.bind(vt.plugins);
     vt.plugins.beforeRun = (e: { together?: boolean }) => (w.told.push(e.together ? 'beforeRun together' : 'beforeRun'), ask(e));
   });
@@ -157,6 +159,7 @@ test('a race together: a countdown for both, the gap at a checkpoint, who has wo
   await game.press('ArrowLeft', 'Enter');
   await game.until('one player again', (vt) => vt.seats.length === 1 && !vt.races.racing);
   expect(await told(), '"Again" does not ask').toEqual(['beforeRun together']);
+  expect(await game.page.evaluate(() => (window as unknown as { states: boolean[][] }).states), 'the race, its end, "Again", one player').toEqual([[true, true], [true, false], [true, true], [false, false]]);
   await game.vt((vt) => vt.placeCar(420, -20, -Math.PI / 2));
   await expect(game.page.locator('#race-prompt')).toContainText('Street race');
   await game.press('Enter');

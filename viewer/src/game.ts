@@ -772,6 +772,7 @@ export async function startGame(options: GameOptions): Promise<GameHandle> {
     say: (text) => game.seats.forEach((s) => splitMaps.say(s, text, true)),
     keyLayout: () => applied.keyLayout,
     updatePause,
+    changed: (now) => plugins.events.emit('splitScreenChanged', now),
   });
   applied.start();
 

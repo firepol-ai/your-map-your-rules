@@ -136,6 +136,14 @@ export interface WorldReadyEvent {
   stamp?: PackageStamp;
 }
 
+/** The split screen for two people began or ended, or a race of the two did. */
+export interface SplitScreenChangedEvent {
+  /** Two people play now. */
+  on: boolean;
+  /** They drive a race together: from the line until everybody has finished, given up and landed, or the race ends in another way. */
+  racing: boolean;
+}
+
 /** Every event and its payload. */
 export interface GameEvents {
   worldReady: WorldReadyEvent;
@@ -145,6 +153,7 @@ export interface GameEvents {
   raceAborted: RaceAbortedEvent;
   teleported: TeleportedEvent;
   settingsChanged: SettingsChangedEvent;
+  splitScreenChanged: SplitScreenChangedEvent;
   benchmarkFinished: BenchmarkFinishedEvent;
 }
 

@@ -38,9 +38,10 @@ function setup() {
   };
   const asked: [string, () => void][] = [];
   const split = { on: true, racers: [{ name: 'Ann' }, { name: 'Ben' }], display: { views: [] } };
+  const told: string[] = [];
   const race = makeSplitRace({
     container: new FakeNode('div'), game: { seats, races }, split, gather: () => undefined, hint: () => '', startHint: () => '',
-    say: () => undefined, keyLayout: () => undefined, updatePause: () => undefined, askConfirm: (question: string, yes: () => void) => void asked.push([question, yes]), startRace: async () => undefined,
+    say: () => undefined, keyLayout: () => undefined, updatePause: () => undefined, changed: ({ on, racing }: { on: boolean; racing: boolean }) => void told.push(`${on ? 'two' : 'one'}${racing ? ' race' : ''}`), askConfirm: (question: string, yes: () => void) => void asked.push([question, yes]), startRace: async () => undefined,
   } as unknown as SplitRaceHost);
   const frames = (seconds: number, over = false) => {
     for (let i = 0; i < seconds * 20; i++) {
@@ -66,7 +67,7 @@ function setup() {
     start();
     cross();
   };
-  return { race, races, asked, split, seats, runs, frames, start, cross, finish };
+  return { race, told, races, asked, split, seats, runs, frames, start, cross, finish };
 }
 
 test('the result that something else covers does not come back: the race is over', () => {
@@ -207,4 +208,35 @@ test('who gives up while the map loads under the other one is not waited for', (
   assert.equal(g.races.landed, 1);
   g.frames(2);
   assert.equal(g.race.result.isOpen, true);
+});
+
+test('a host is told once when the split screen or a race on it begins and ends, in every way', () => {
+  const done = setup();
+  done.finish();
+  done.frames(3);
+  assert.deepEqual(done.told, ['two race', 'two'], 'finished');
+  done.race.start({ name: 'Sample', ramps: [] as RaceDoc['ramps'] } as RaceDoc, true);
+  done.frames(1);
+  assert.deepEqual(done.told, ['two race', 'two', 'two race'], 'again');
+
+  const ended = setup();
+  ended.frames(1);
+  ended.start();
+  ended.races.abort();
+  ended.frames(1);
+  assert.deepEqual(ended.told, ['two', 'two race', 'two'], 'ended from somewhere else');
+
+  const left = setup();
+  left.start();
+  left.split.on = false;
+  left.races.abort();
+  left.race.update(false, true);
+  left.frames(1);
+  assert.deepEqual(left.told, ['two race', 'one'], 'the split screen ended in the race, under an open menu');
+
+  const gone = setup();
+  gone.start();
+  for (const r of gone.runs) gone.races.giveUp(r);
+  gone.frames(1);
+  assert.deepEqual(gone.told, ['two race', 'two'], 'everybody gave up');
 });

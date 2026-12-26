@@ -58,6 +58,8 @@ export interface SplitRaceHost {
   keyLayout(): ReadonlyMap<string, string> | undefined;
   /** The box opened or closed: keys and the mouse move nothing under it. */
   updatePause(): void;
+  /** The split screen, or a race on it, began or ended. */
+  changed(now: { on: boolean; racing: boolean }): void;
 }
 
 /** From (x, z) to the nearest point of a gate, m. */
@@ -81,6 +83,8 @@ export function makeSplitRace(host: SplitRaceHost) {
   let covered = false;
   /** When each one's gap was measured, on the clock of the race. */
   const gapAt: number[] = [];
+  /** What the host was told last. */
+  let told = { on: false, racing: false };
 
   const display = new SplitRaceDisplay();
   const result = new SplitResult({
@@ -304,11 +308,20 @@ export function makeSplitRace(host: SplitRaceHost) {
     else result.close();
   }
 
+  /** Tells the host what is new, however it came. The race lasts until nobody drives or flies in it any more. */
+  function tell(): void {
+    const racing = split.on && !!on && game.races?.together === on.runs && !(on.rules.phase === 'over' && on.landings.done);
+    if (told.on === split.on && told.racing === racing) return;
+    told = { on: split.on, racing };
+    host.changed({ ...told });
+  }
+
   /** Per frame, also while the game is paused. `silent`: the gamepads are not for the box with the result; `over`: something is open over the game, and the box waits. */
   function update(silent: boolean, over: boolean): void {
     covered = over;
     // (the list of the races is for two)
     if (!split.on) clear();
+    tell();
     result.update(silent);
     if (on && result.isOpen) showResult();
     display.update(split.display.views, on && split.on ? seats.map((_, i) => view(i)) : undefined, split.on && !result.isOpen ? seats.map(startLine) : []);
