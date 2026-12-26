@@ -195,3 +195,16 @@ test('the same yes while the other one still drives waits for the own landing', 
   g.frames(3);
   assert.equal(g.race.result.isOpen, true);
 });
+
+test('who gives up while the map loads under the other one is not waited for', () => {
+  const g = setup();
+  g.start();
+  g.cross(0);
+  g.frames(0.5);
+  g.seats[0]!.dataHold = true;
+  g.races.giveUp(g.runs[1]!);
+  g.frames(0.1);
+  assert.equal(g.races.landed, 1);
+  g.frames(2);
+  assert.equal(g.race.result.isOpen, true);
+});

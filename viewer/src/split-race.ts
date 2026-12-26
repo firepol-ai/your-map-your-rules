@@ -210,9 +210,10 @@ export function makeSplitRace(host: SplitRaceHost) {
     const before = [...rules.gaps];
     rules.look(racers(runs));
     if (!rules.holds && !landings.done) {
-      // (while the map loads under somebody all stand still, also in the air: that is no landing)
-      if (seats.every((s) => !s.dataHold)) landings.look(dt, landers(runs));
-      else if (rules.phase === 'over') landings.wait(dt);
+      // (while the map loads under somebody all stand still, also in the air: only the longest wait goes on)
+      const loaded = seats.every((s) => !s.dataHold);
+      landings.look(loaded ? dt : 0, landers(runs));
+      if (!loaded && rules.phase === 'over') landings.wait(dt);
       if (landings.done) landed();
     }
     rules.gaps.forEach((g, i) => {
