@@ -356,7 +356,8 @@ test.describe('races', () => {
     await expect(areaBox(game)).not.toBeChecked();
     await search.fill('');
     await expect(areaBox(game)).toBeChecked();
-    // the end of a search leaves the map where it is
+    // the end of a search takes the map on screen, also after a click on a race, and leaves it where it is
+    await expect.poll(() => game.vt((vt) => { const b = vt.raceMap.area.box; return b ? Math.round((b.minX + b.maxX) / 2 - vt.nav.map.state.cx) : undefined; }), 'the area is the map on screen').toBe(0);
     const there = await view();
     await game.page.waitForTimeout(700);
     expect(await view()).toEqual(there);
@@ -402,6 +403,18 @@ test.describe('races', () => {
     await reload(false);
     await expect(areaBox(game)).not.toBeChecked();
     expect(await view(), 'the map shows them').not.toEqual(waiting);
+    await search.fill('');
+    await areaBox(game).uncheck();
+    // a choice before the races are there stays
+    await search.fill('');
+    await list(game).getByRole('tab', { name: text('races.tab.mine') }).click();
+    await search.fill('Seedorf');
+    await reload(true);
+    await list(game).getByRole('tab', { name: 'Public races' }).click();
+    await areaBox(game).check();
+    await reload(false);
+    await expect(rows(game)).not.toHaveCount(0);
+    await expect(areaBox(game)).toBeChecked();
     await search.fill('');
     await areaBox(game).uncheck();
     // it belongs to its list

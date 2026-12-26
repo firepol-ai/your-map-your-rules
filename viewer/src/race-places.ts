@@ -4,6 +4,8 @@
  * accents and capital letters do not count in a search, and the canton behind it ("Wil (SG)") only when it is typed.
  */
 
+import { isCantonLetters } from './block-names.ts';
+
 export interface PlaceName {
   /** The municipality; abroad the nearest town. */
   town?: string;
@@ -42,7 +44,7 @@ const wordsOf = (text: string): string[] => plain(text).split(/[^\p{L}\p{N}]+/u)
 /** A name and the canton behind it: "Wil (SG)", also in small letters. */
 function splitCanton(name: string): { name: string; canton?: string } {
   const [, town, canton] = /^(.*\S)\s*\(([a-z]{2})\)$/i.exec(name.trim()) ?? [];
-  return town && canton ? { name: town, canton: canton.toUpperCase() } : { name };
+  return town && canton && isCantonLetters(canton) ? { name: town, canton: canton.toUpperCase() } : { name };
 }
 /** What a town can be called: "Biel/Bienne" is also "biel" and "bienne". */
 function keysOf(name: string): string[] {
@@ -65,8 +67,8 @@ const townIn = (query: string): Town => {
 const isIn = (p: EndPlace, canton: string | undefined): boolean => !canton || (p.canton ?? (p.town && splitCanton(p.town).canton)) === canton;
 const isAt = (p: EndPlace | undefined, { key, canton }: Town): boolean => !!p && isIn(p, canton) && namesOf(p).some((n) => keysOf(n).includes(key));
 
-/** The towns with a canton behind them in a search, "Morning Wil (SG)": the words before each canton; the last ones of them are the town. */
-const withCanton = (query: string): { words: string[]; canton: string }[] => [...query.matchAll(/([^()]+)\(([a-z]{2})\)/gi)].map(([, before, canton]) => ({ words: wordsOf(before!), canton: canton!.toUpperCase() }));
+/** Finds a canton behind the words of a search: "Morning Wil (SG)". The last words before it are the town. */
+const CANTON = /([^()]+)\(([a-z]{2})\)/gi;
 
 /** Whether every word of the search is in the name of the race, or begins a word of one of its towns. With a canton behind a town ("Buchs (AG)") only the town there counts. */
 export function findsRace({ name, places }: { name: string; places?: RacePlaces }, query: string): boolean {
@@ -74,18 +76,24 @@ export function findsRace({ name, places }: { name: string; places?: RacePlaces 
   const inTitle = (w: string): boolean => title.includes(w);
   const all = plain(query).split(/\s+/).filter(Boolean);
   if (all.every(inTitle)) return true;
-  const cantons = places ? withCanton(query) : [];
-  const words = plain(cantons.length ? query.replace(/\([a-z]{2}\)/gi, ' ') : query).split(/\s+/).filter((w) => wordsOf(w).length);
+  const cantons: { before: string[]; canton: string }[] = [];
+  const rest = query.replace(CANTON, (found, before: string, letters: string) => {
+    // (letters that are in the name of the race, or no canton, are a word like others)
+    if (!places || !isCantonLetters(letters) || title.includes(plain(`(${letters})`))) return found;
+    cantons.push({ before: wordsOf(before), canton: letters.toUpperCase() });
+    return `${before} `;
+  });
+  const words = plain(rest).split(/\s+/).filter((w) => wordsOf(w).length);
   // (signs count only when there is nothing else: they can be in a name, a town has none)
   if (!words.length) return false;
   if (!places) return words.every(inTitle);
   const at = placesOf(places);
   const towns = at.flatMap(namesOf).flatMap(wordsOf);
   // a word with hyphens is several: all of them must be there
-  if (!words.every((w) => inTitle(w) || wordsOf(w).every((part) => towns.some((town) => town.startsWith(part))))) return false;
-  return cantons.every(({ words: before, canton }) => {
+  if (!words.every((w) => inTitle(w) || wordsOf(w).every((part) => inTitle(part) || towns.some((town) => town.startsWith(part))))) return false;
+  return cantons.every(({ before, canton }) => {
     const ends = before.map((_, i) => before.slice(i).join(' '));
-    return at.some((p) => isIn(p, canton) && namesOf(p).some((n) => keysOf(n).some((k) => ends.some((end) => k.startsWith(end)))));
+    return at.some((p) => isIn(p, canton) && namesOf(p).some((n) => keysOf(n).some((k) => ends.some((end) => ` ${k}`.includes(` ${end}`)))));
   });
 }
 

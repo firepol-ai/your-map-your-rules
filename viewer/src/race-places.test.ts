@@ -61,6 +61,18 @@ describe('races by place', () => {
     for (const q of ['Morning Wil (SG)', 'Zürich - Wil (SG)', 'Zürich (ZH) - Wil (SG)', 'wil (sg) zürich']) assert.ok(findsRace(from, q), q);
     for (const q of ['Morning Wil (ZH)', 'Uster (ZH) - Wil (SG)', 'Evening Wil (SG)']) assert.ok(!findsRace(from, q), q);
   });
+  it('two letters in brackets are a canton only when they are one, and not in the name of a race', () => {
+    assert.ok(findsRace({ name: 'Rally (GP)', places: from.places }, 'Rally (GP) Wil'));
+    assert.ok(findsRace({ name: 'Rally (BE)', places: from.places }, 'Rally (BE) Wil'));
+  });
+  it('a town with its canton is found by any word of its name, as without it', () => {
+    const race = { name: 'A', places: sprint(place('Rapperswil-Jona', 'SG'), place('St. Gallen', 'SG')) };
+    for (const q of ['Jona', 'Jona (SG)', 'Gallen (SG)']) assert.ok(findsRace(race, q), q);
+    assert.ok(!findsRace(race, 'Jona (ZH)'));
+  });
+  it('a word can join the name of a race and a town', () => {
+    for (const q of ['Morning-Wil', 'Morning/Wil']) assert.ok(findsRace(from, q), q);
+  });
   it('signs alone are only looked for in the names', () => {
     for (const q of ['★', '!', '(', '-']) assert.deepEqual(found(q), [], q);
     assert.ok(findsRace({ name: '★ Night', places: from.places }, '★'));
