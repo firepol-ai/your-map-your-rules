@@ -12,6 +12,7 @@ import { QUALITIES } from './graphics.ts';
 import type { Graphics } from './lighting.ts';
 import { pathOf } from './object-doc.ts';
 import { areasInView, bareObject, bareRoad, nearest, pictureOptions, RECIPE_FORMAT, RECIPE_LIMITS, RECIPE_REACH, RECIPE_VERSION, type PictureRecipe, type RecipeCoordinates, type RecipePlace, type RecipeRoad, type RecipeVehicle, type RecipeWorld } from './picture-recipe.ts';
+import type { OpenBlock } from './picture-view.ts';
 import { readRaceBuilds } from './race-build.ts';
 import type { PackageStamp } from './race-model.ts';
 import { placeOn } from './rail-paths.ts';
@@ -224,6 +225,12 @@ function blocksInView({ game, revisions: published }: { game: Pick<GameState, 'w
   // (a block built before there were ids of layers does not say where it is)
   for (const [id, { revision }] of Object.entries(revisions)) if (!builds.some((b) => b.id === id) && Object.keys(out).length < RECIPE_LIMITS.blocks) out[id] = { revision };
   return out;
+}
+
+/** The blocks that are open now, in the view or not. */
+export function openBlocks({ game, revisions }: Parameters<typeof blocksInView>[0]): OpenBlock[] {
+  const builds = readRaceBuilds(game.worldPkg?.manifest.raceBuild);
+  return [...builds, ...Object.keys(revisions() ?? {}).flatMap((id) => (builds.some((b) => b.id === id) ? [] : [{ id }]))];
 }
 
 /** The version of the map that is open, as a recipe says it. */

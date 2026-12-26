@@ -45,7 +45,9 @@ export interface GameSettings {
   readonly url: Partial<Options>;
   /** Those of a picture that is opened, for as long as it shows (`showPicture`); never saved. */
   view: Partial<Options> | undefined;
-  /** The options now, with those of the visit and of an opened picture. */
+  /** The player's options now, with those of the visit: what plugins get, and what the player's vehicles show. */
+  own(): Options;
+  /** The options that the game shows now: the player's, and over them those of an opened picture. */
   options(): Options;
 }
 
@@ -63,9 +65,11 @@ export function loadGameSettings({ storage, visit, coarsePointer }: { storage: S
     settings: stored.settings,
     url,
     view: undefined,
+    own() {
+      return effectiveOptions(this.settings, url);
+    },
     options() {
-      const own = effectiveOptions(this.settings, url);
-      return this.view ? { ...own, ...this.view } : own;
+      return this.view ? { ...this.own(), ...this.view } : this.own();
     },
   };
 }
@@ -135,12 +139,12 @@ export function makeGameSettings(host: GameSettingsHost) {
   /** What each player on the split screen drives (split-choice.ts). */
   const choices = new SplitChoices({
     people: new SplitPeople(storage),
-    options,
+    options: () => prefs.own(),
     vehicles,
     show(place) {
       const seat = game.seats[place];
       if (!seat) return;
-      useVehicleLooks(options());
+      useVehicleLooks();
       useVehicleOptions(seat, options());
     },
   });
@@ -196,7 +200,7 @@ export function makeGameSettings(host: GameSettingsHost) {
     useResolution(o);
     if (game.scenery) flySpeed = o.flySpeed / 3.6;
     usePhysics(o);
-    useVehicleLooks(o);
+    useVehicleLooks();
     for (const seat of game.seats) useVehicleOptions(seat, o);
     // the lists and panels of races show the times and the estimate of the vehicle
     if (o.vehicle !== before.vehicle) game.races?.classChanged();
@@ -286,7 +290,7 @@ export function makeGameSettings(host: GameSettingsHost) {
   function applySettings(s: Settings): boolean {
     useSettings(s);
     const saved = saveSettings(storage, s, prefs.defaults);
-    plugins.events.emit('settingsChanged', { settings: s, options: options() });
+    plugins.events.emit('settingsChanged', { settings: s, options: prefs.own() });
     return saved;
   }
 
@@ -331,9 +335,11 @@ export function makeGameSettings(host: GameSettingsHost) {
 
   /**
    * The looks and the rear lights, on the vehicles of each player and on the ghost; the paint, and a look from a model
-   * file, on the players' alone: the ghost is a built-in one, whoever drove the run.
+   * file, on the players' alone: the ghost is a built-in one, whoever drove the run. Also while a picture is opened, when
+   * a model file was read for it: what the picture shows is not on them.
    */
-  function useVehicleLooks(o: Options): void {
+  function useVehicleLooks(): void {
+    const o = prefs.own();
     for (const seat of game.seats) {
       const { driving } = seat;
       if (!driving) continue;

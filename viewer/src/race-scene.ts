@@ -482,17 +482,17 @@ export class RaceScene {
     }
   }
 
-  /** Pulse of the next gate's light column; every second the gates near the camera, the next one and those without ground yet are put on the ground again (it gets finer as tiles load). `second`: another place that somebody sees. */
-  animate(now: number, camX: number, camZ: number, camY?: number, second?: { x: number; z: number }): void {
+  /** Pulse of the next gate's light column; every second the gates near the camera, the next one and those without ground yet are put on the ground again (it gets finer as tiles load). `second`: another place that somebody sees; `real`: the clock for what is put on the ground, s, where `now` stands still (an opened picture). */
+  animate(now: number, camX: number, camZ: number, camY?: number, second?: { x: number; z: number }, real = now): void {
     /** How far the nearest eye is from a place. */
     const from = (p: { x: number; z: number }): number => Math.min(Math.hypot(p.x - camX, p.z - camZ), second ? Math.hypot(p.x - second.x, p.z - second.z) : Infinity);
     this.now = now;
-    this.animateMarkers(now, from);
+    this.animateMarkers(now, from, real);
     this.aim(camX, camZ, camY);
-    this.animateRamps(now, from);
-    this.animatePads(now, from);
-    if (now - this.lastHeights > 1) {
-      this.lastHeights = now;
+    this.animateRamps(real, from);
+    this.animatePads(now, from, real);
+    if (real - this.lastHeights > 1) {
+      this.lastHeights = real;
       this.gates.forEach((g, i) => {
         if (!g.known || i === this.columnGate || from(g.gate) < GROUND_REACH) this.groundGate(g);
       });
@@ -565,12 +565,12 @@ export class RaceScene {
   }
 
   /** The boost pads' glow pulses and their chevrons run; every two seconds the pads near the camera are draped on the ground again (it gets finer as tiles load). */
-  private animatePads(now: number, from: (p: { x: number; z: number }) => number): void {
+  private animatePads(now: number, from: (p: { x: number; z: number }) => number, real: number): void {
     if (!this.padMats) return;
     this.padMats.glow.offset.y = -((now * PAD_FLOW) % 1);
     this.padMats.boost.color.setScalar(0.85 + 0.15 * Math.sin((2 * Math.PI * now) / 1.2));
-    if (now - this.lastPadDrape < 2) return;
-    this.lastPadDrape = now;
+    if (real - this.lastPadDrape < 2) return;
+    this.lastPadDrape = real;
     for (const set of this.rampSets.values())
       for (const p of set.pads) if (!p.known || from(p.ramp) < GROUND_REACH) this.drapePad(p);
   }
@@ -805,11 +805,11 @@ export class RaceScene {
   }
 
   /** Per frame: the icons pulse; every two seconds the icons near the camera are laid on the ground again (it gets finer as tiles load). */
-  private animateMarkers(now: number, from: (p: { x: number; z: number }) => number): void {
+  private animateMarkers(now: number, from: (p: { x: number; z: number }) => number, real: number): void {
     if (!this.markers.length || !this.markerRoot.visible) return;
     if (this.decalMats) this.decalMats.live.color.setScalar(0.82 + 0.18 * Math.sin((2 * Math.PI * now) / 2.4));
-    const redrape = now - this.lastDrape > 2;
-    if (redrape) this.lastDrape = now;
+    const redrape = real - this.lastDrape > 2;
+    if (redrape) this.lastDrape = real;
     const near = this.markersNear;
     for (const m of this.markers) {
       // (`aim` shows and hides them)

@@ -247,7 +247,7 @@ export function makeGameSplit(host: GameSplitHost) {
     seats.push(second);
     applied.useControls(second);
     applied.usePhysics(prefs.options());
-    applied.useVehicleLooks(prefs.options());
+    applied.useVehicleLooks();
     first.driving?.switchTo(one.vehicle);
     useSource(first, one.source);
     useSource(second, two.source);
@@ -285,7 +285,7 @@ export function makeGameSplit(host: GameSplitHost) {
     leave(seats.pop()!);
     for (const place of [0, 1]) applied.choices.play(place, false);
     // the vehicle of the settings again
-    applied.useVehicleLooks(prefs.options());
+    applied.useVehicleLooks();
     applied.useVehicleOptions(first, prefs.options());
     useSource(first, ANY_INPUT);
     container.classList.remove(SPLIT_CLASS);

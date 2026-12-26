@@ -92,7 +92,7 @@ export interface GameRacesHost {
   placingHouse(): boolean;
   chosenVehicle(o: Options): VehicleKind;
   usePhysics(o: Options): void;
-  useVehicleLooks(o: Options): void;
+  useVehicleLooks(): void;
   toggleDriving(): Promise<void>;
   leaveCar(): void;
   /** Starts a race for everybody on the split screen (split-race.ts). */
@@ -296,7 +296,7 @@ export function makeGameRaces(host: GameRacesHost) {
       promptExtra: (id) => pluginNodes('race.startPanel', (entry) => entry.render({ id, name: r.current(id)?.name ?? '', race: structuredClone(r.race(id)) })),
     });
     races = r;
-    useVehicleLooks(options());
+    useVehicleLooks();
     // the finished box goes with the run (aborted, left the car, a new run)
     r.subscribe(() => {
       if (!r.racing) showFinished(undefined);
