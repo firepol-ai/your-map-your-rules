@@ -90,7 +90,8 @@ export interface GameRacesHost {
   /** Where the player is on the map. */
   navPlayer(): { x: number; z: number; yaw: number };
   placingHouse(): boolean;
-  chosenVehicle(o: Options): VehicleKind;
+  /** What the player drives, or would drive now; on the split screen the first one. */
+  vehicle(): VehicleKind;
   usePhysics(o: Options): void;
   useVehicleLooks(): void;
   toggleDriving(): Promise<void>;
@@ -101,7 +102,7 @@ export interface GameRacesHost {
 
 export function makeGameRaces(host: GameRacesHost) {
   const { container, game, features, renderer, scene, camera, rig, desktop, gamepad, touch, graphics, world, hud, plugins, jumps, settingsPage, players, playersDialog, openBoard, finishedEl, removedTab } = host;
-  const { options, bindings, keys, boundKeys, askConfirm, navPlayer, placingHouse, chosenVehicle, usePhysics, useVehicleLooks, toggleDriving, leaveCar } = host;
+  const { options, bindings, keys, boundKeys, askConfirm, navPlayer, placingHouse, usePhysics, useVehicleLooks, toggleDriving, leaveCar } = host;
   /** User-made races (races.ts), their designer on the map and in the world; made once the scenery is loaded. */
   let races: Races | undefined;
   let raceMap: RaceMap | undefined;
@@ -218,7 +219,7 @@ export function makeGameRaces(host: GameRacesHost) {
         const p = d?.position ?? game.walker!.position;
         return { x: p.x, y: p.y, z: p.z, yaw: d ? d.yaw : desktop.yaw, driving: !!d, flying: !d && game.walker!.fly };
       },
-      vehicle: () => (game.driving?.active ? game.driving.kind : chosenVehicle(options())),
+      vehicle: () => host.vehicle(),
       // a finger taps the panel's buttons
       startKeys: () => (touch.inUse ? { key: '', pad: '' } : { key: boundKeys('race-start').split(' / ')[0]!, pad: padText(bindings(), 'drive'), driver: boundKeys('race-driver').split(' / ')[0]! }),
       ...(players && playersDialog ? { driver: () => players.current, openPlayers: () => playersDialog.open() } : {}),

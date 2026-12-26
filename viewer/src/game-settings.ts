@@ -371,6 +371,9 @@ export function makeGameSettings(host: GameSettingsHost) {
     return game.seats.length > 1 ? { ...o, ...choices.of(game.seats.indexOf(seat)) } : o;
   }
 
+  /** What the player in `seat` drives, or what they chose while they do not. */
+  const vehicleOf = (seat: Seat): VehicleKind => (seat.driving?.active ? seat.driving.kind : chosenVehicle(optionsOf(seat, options())));
+
   /** The vehicle that the person chose (switching mid-race restarts the race with the other one). */
   function useVehicleOptions(seat: Seat, o: Options): void {
     if (seat.driving?.switchTo(chosenVehicle(optionsOf(seat, o))) && game.races?.racing) game.races.restart();
@@ -501,6 +504,7 @@ export function makeGameSettings(host: GameSettingsHost) {
     tellVehicleProblem,
     choices,
     optionsOf,
+    vehicleOf,
     switchVehicle,
     nextEngineSound,
     toggleOption,

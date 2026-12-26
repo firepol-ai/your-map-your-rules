@@ -538,7 +538,7 @@ export async function startGame(options: GameOptions): Promise<GameHandle> {
     askConfirm,
     navPlayer,
     placingHouse: () => split.refuses() || houseArea.placingHouse(),
-    chosenVehicle,
+    vehicle: () => applied.vehicleOf(seat),
     usePhysics,
     useVehicleLooks,
     toggleDriving: () => vehicleArea.toggleDriving(seat),
@@ -769,6 +769,7 @@ export async function startGame(options: GameOptions): Promise<GameHandle> {
       splitMaps.settle();
       return splitFly.landAll();
     },
+    stopJump: () => jumps.teleporter?.holding && jumps.cancel(),
     say: (text) => game.seats.forEach((s) => splitMaps.say(s, text, true)),
     keyLayout: () => applied.keyLayout,
     updatePause,

@@ -29,7 +29,7 @@ function setup() {
     },
     allLanded: () => void races.landed++,
     together: undefined as unknown,
-    startTogether: () => (races.together = [...runs]),
+    startTogether: () => (order.push('line'), (races.together = [...runs])),
     abort: () => void (races.together = undefined),
     list: () => [{ id: 'a', name: 'Sample', startable: true, start: { x: 0, z: 0 } }],
     estimate: () => undefined,
@@ -39,8 +39,11 @@ function setup() {
   const asked: [string, () => void][] = [];
   const split = { on: true, racers: [{ name: 'Ann' }, { name: 'Ben' }], display: { views: [] } };
   const told: string[] = [];
+  /** What came first at a start, and who has no road below them. */
+  const order: string[] = [];
+  let away: number | undefined;
   const race = makeSplitRace({
-    container: new FakeNode('div'), game: { seats, races }, split, gather: () => undefined, hint: () => '', startHint: () => '',
+    container: new FakeNode('div'), game: { seats, races }, split, gather: () => away, stopJump: () => void order.push('stop'), hint: () => '', startHint: () => '',
     say: () => undefined, keyLayout: () => undefined, updatePause: () => undefined, changed: ({ on, racing }: { on: boolean; racing: boolean }) => void told.push(`${on ? 'two' : 'one'}${racing ? ' race' : ''}`), askConfirm: (question: string, yes: () => void) => void asked.push([question, yes]), startRace: async () => undefined,
   } as unknown as SplitRaceHost);
   const frames = (seconds: number, over = false) => {
@@ -67,7 +70,7 @@ function setup() {
     start();
     cross();
   };
-  return { race, told, races, asked, split, seats, runs, frames, start, cross, finish };
+  return { race, order, strand: (place?: number) => void (away = place), told, races, asked, split, seats, runs, frames, start, cross, finish };
 }
 
 test('the result that something else covers does not come back: the race is over', () => {
@@ -239,4 +242,14 @@ test('a host is told once when the split screen or a race on it begins and ends,
   for (const r of gone.runs) gone.races.giveUp(r);
   gone.frames(1);
   assert.deepEqual(gone.told, ['two race', 'two'], 'everybody gave up');
+});
+
+test('a teleport that still waits when a race starts takes nobody off the line; it goes on when no race starts', () => {
+  const g = setup();
+  g.strand(1);
+  g.start();
+  assert.deepEqual(g.order, []);
+  g.strand();
+  g.start();
+  assert.deepEqual(g.order, ['stop', 'line']);
 });
