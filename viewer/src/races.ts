@@ -136,7 +136,7 @@ export interface RacesHost {
    * Asked before a counted run (not a test drive, not a restart) is put on the line, once the player is in the vehicle's
    * reach of the start; false: the run is not made (the host says why). Plugins' `beforeRun`.
    */
-  beforeRun?(race: RaceDoc, how: RunStart, vehicle: VehicleKind): Promise<boolean>;
+  beforeRun?(race: RaceDoc, how: RunStart, vehicle: VehicleKind, together: boolean): Promise<boolean>;
 }
 
 /** How close to a start the player must be for the start panel, m (race-prompt.ts). */
@@ -1130,8 +1130,8 @@ export class Races {
    * car moves.
    */
   async start(race: RaceDoc, opts: StartOptions = {}): Promise<boolean> {
-    // (they go back to the line together, too)
-    if (this.host.split?.() && !opts.test) return (await this.host.startTogether?.(race)) ?? false;
+    // several people at the screen: they start together
+    const together = !opts.test && !!this.host.split?.();
     // the editor's race can change while the test drive runs
     if (opts.test) race = structuredClone(race);
     const problem = problemText(race);
@@ -1145,13 +1145,16 @@ export class Races {
       if (this.holding) return false;
       this.holding = true;
       try {
-        if (!(await this.host.beforeRun(structuredClone(race), how, this.host.vehicle()))) return false;
+        if (!(await this.host.beforeRun(structuredClone(race), how, this.host.vehicle(), together))) return false;
       } finally {
         this.holding = false;
       }
       // the hold can be long (a course loading, Retry): a race removed meanwhile (a shared one taken away) is not armed
       if (!this.digests.has(race.id)) return false;
+      // the split screen began or ended meanwhile: another race than the one that was asked about
+      if (!opts.test && !!this.host.split?.() !== together) return false;
     }
+    if (together) return (await this.host.startTogether?.(race)) ?? false;
     const d = await this.host.enterCar();
     if (typeof d === 'string') {
       this.host.note(d);
@@ -1174,8 +1177,8 @@ export class Races {
 
   /**
    * Puts everybody on the split screen on their place (`places`) at the start of `race` and makes their runs, which wait
-   * for "go" (split-race.ts). `driver`: whose best times count (split-people.ts), undefined for who has no name. Nothing of it is told to a host:
-   * no `beforeRun`, and no `onRun`.
+   * for "go" (split-race.ts). `driver`: whose best times count (split-people.ts), undefined for who has no name. A host is told nothing of the
+   * runs (no `onRun`); `start` has asked its `beforeRun`.
    */
   startTogether(race: RaceDoc, racers: readonly { driving: Driving; driver: string | undefined }[], places: () => readonly RaceAttempt['pose'][]): readonly RaceAttempt[] | undefined {
     const problem = problemText(race);

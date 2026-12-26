@@ -281,7 +281,7 @@ export function makeGameRaces(host: GameRacesHost) {
         // told after the earlier runs are saved: the player may have left or started again meanwhile
         if (r.run?.run.state === 'finished') showFinished(ev);
       },
-      beforeRun: (race, how, vehicle) => plugins.beforeRun({ raceId: race.id, race, vehicle, start: how === 'teleport' ? 'teleport' : 'normal' }),
+      beforeRun: (race, how, vehicle, together) => plugins.beforeRun({ raceId: race.id, race, vehicle, start: how === 'teleport' ? 'teleport' : 'normal', ...(together ? { together } : {}) }),
       roadGraph() {
         // it comes with the map otherwise; asked for once, for who stands at a start with the go-kart (after a failure the map tries again)
         if (game.nav && !game.nav.roads && !graphAsked) {

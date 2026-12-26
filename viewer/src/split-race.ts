@@ -1,7 +1,8 @@
 /**
  * A race on the split screen: everybody at the screen starts together, each with their own run (race-attempt.ts). Here are
  * the start, the countdown, what each part shows, the questions, and the box with the result; the rules are in
- * race-together.ts, the runs and the best times in races.ts. A host is told nothing of such a race (viewer/ENGINE.md).
+ * race-together.ts, the runs and the best times in races.ts. A host is asked before the start,
+ * and hears no event of such a race (viewer/ENGINE.md).
  */
 import type { ActionId } from './bindings.ts';
 import { seatFlies, seatPosition, type Seat } from './game-seat.ts';

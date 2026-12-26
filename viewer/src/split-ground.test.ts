@@ -36,12 +36,13 @@ async function start() {
     roadGraph: () => roads, roadLinesAt: async () => [],
   };
   const all = new Races(host as RacesHost);
+  const race = { ...newRace('sample', STAMP), id: 'sample', start: { x: 0, z: 0, yaw: 0 }, finish: { x: 0, z: -300, yaw: 0 } };
+  await store.put('races', race.id, race);
   await all.load();
   // (the first one drove here already, the second one comes with the race)
   all.attach(first);
-  const race = { ...newRace('sample', STAMP), id: 'sample', start: { x: 0, z: 0, yaw: 0 }, finish: { x: 0, z: -300, yaw: 0 } };
   const runs = all.startTogether(race, [first, second].map((driving) => ({ driving, driver: undefined })), () => [{ x: -2, z: 5, yaw: 0 }, { x: 2, z: 5, yaw: 0 }])!;
-  return { all, first, second, runs, notes, notices, told, race, rules: () => [first.vehicle.raceRules, second.vehicle.raceRules] };
+  return { all, first, second, runs, notes, notices, host, told, race, rules: () => [first.vehicle.raceRules, second.vehicle.raceRules] };
 }
 
 test('both vehicles stand on the ground of a race, and who gives up drives freely again', async () => {
@@ -117,4 +118,33 @@ test('only who has the go-kart is told of open ground, in their own part', async
   assert.equal(car, '');
   assert.match(kart!, /100/);
   assert.deepEqual(notes, [], 'no note for both');
+});
+
+test('a host is asked before a race for two, once for both; its no cancels it, and so does the end of the split screen meanwhile', async () => {
+  const { all, host, race } = await start();
+  all.abort('');
+  let answer = Promise.resolve(false);
+  let split = true;
+  const asked: unknown[] = [];
+  let started = 0;
+  Object.assign(host, {
+    split: () => split,
+    beforeRun: (r: { id: string }, how: string, vehicle: string, together: boolean) => (asked.push([r.id, how, vehicle, together]), answer),
+    startTogether: async () => !!++started,
+  } satisfies Partial<RacesHost>);
+  assert.equal(await all.start(race), false);
+  assert.deepEqual([asked, started], [[['sample', 'normal', 'car', true]], 0]);
+  let say!: (yes: boolean) => void;
+  const wait = () => (answer = new Promise((r) => (say = r)));
+  wait();
+  const first = all.start(race);
+  assert.equal(await all.start(race), false, 'a second start while the hook waits');
+  assert.equal(started, 0);
+  say(true);
+  assert.deepEqual([await first, started, asked.length], [true, 1, 2]);
+  wait();
+  const left = all.start(race);
+  split = false;
+  say(true);
+  assert.deepEqual([await left, started], [false, 1]);
 });

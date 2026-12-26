@@ -380,6 +380,8 @@ export interface BeforeRunEvent {
   vehicle: VehicleKind;
   /** `normal` or `teleport` (a test drive and a restart do not ask). */
   start: RaceStartKind;
+  /** Two people start the race together on the split screen (then `vehicle` is that of the first one). No race event comes for it. */
+  together?: boolean;
 }
 
 /** A hook that may hold a counted run back: resolves `false` to cancel it (and says why itself, with `note`). */

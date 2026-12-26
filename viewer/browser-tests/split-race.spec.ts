@@ -71,7 +71,7 @@ test('a race together: a countdown for both, the gap at a checkpoint, who has wo
     w.told = [];
     for (const e of ['raceReady', 'raceStarted', 'raceFinished', 'raceAborted']) vt.plugins.events.on(e, () => w.told.push(e));
     const ask = vt.plugins.beforeRun.bind(vt.plugins);
-    vt.plugins.beforeRun = (e: unknown) => (w.told.push('beforeRun'), ask(e));
+    vt.plugins.beforeRun = (e: { together?: boolean }) => (w.told.push(e.together ? 'beforeRun together' : 'beforeRun'), ask(e));
   });
   const told = () => game.page.evaluate(() => (window as unknown as { told: string[] }).told);
   await expect(game.page.locator('#race-prompt')).toBeHidden();
@@ -128,7 +128,7 @@ test('a race together: a countdown for both, the gap at a checkpoint, who has wo
   expect(inUserFolder(game)).toEqual([[], [], []]);
   expect(ann!.time).toBeLessThan(ben!.time);
   await expect(result(game).locator('.split-result-best')).toHaveCount(2);
-  expect(await told(), 'a host hears nothing of it').toEqual([]);
+  expect(await told(), 'a host is asked before it, and hears no event of the race').toEqual(['beforeRun together']);
   await expect(game.page.locator('#race-finished')).toBeHidden();
 
   // one press of the second person: both are on the line again
@@ -156,12 +156,12 @@ test('a race together: a countdown for both, the gap at a checkpoint, who has wo
   await expect(question(game)).toContainText(text('races.together.askLeave'));
   await game.press('ArrowLeft', 'Enter');
   await game.until('one player again', (vt) => vt.seats.length === 1 && !vt.races.racing);
-  expect(await told()).toEqual([]);
+  expect(await told(), '"Again" does not ask').toEqual(['beforeRun together']);
   await game.vt((vt) => vt.placeCar(420, -20, -Math.PI / 2));
   await expect(game.page.locator('#race-prompt')).toContainText('Street race');
   await game.press('Enter');
   await game.until('the race alone is ready', (vt) => vt.races.racing);
-  await expect.poll(told).toEqual(['beforeRun', 'raceReady']);
+  await expect.poll(told).toEqual(['beforeRun together', 'beforeRun', 'raceReady']);
 });
 
 test('with "Show race starts" off no part has the line of a start, and Y opens the list of the races, which starts one', async ({ game }) => {
