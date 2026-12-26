@@ -8,11 +8,10 @@
  * player's own game.
  */
 import type { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
-import { BLOCK_SIZE, parseBlockId, type Block } from '../../tools/lib/blocks.ts';
 import type { makeGameObjects } from './game-objects.ts';
 import type { GamePause, PauseView } from './game-pause.ts';
 import { inTime, windowSize } from './game-picture.ts';
-import { coordinatesOf, mapVersion, type GameRecipeHost } from './game-recipe.ts';
+import { coordinatesOf, mapVersion, openBlocks, type GameRecipeHost } from './game-recipe.ts';
 import type { GameSettings, makeGameSettings } from './game-settings.ts';
 import type { GameState } from './game-state.ts';
 import type { GameTeleport } from './game-teleport.ts';
@@ -27,7 +26,7 @@ import { OpenPictureBox } from './open-picture-box.ts';
 import { otherShape, windowFov } from './pause-picture.ts';
 import { checkRecipe, pictureOptions, readRecipe, RecipeError, type PictureOptions, type PictureRecipe, type RecipeProblem, type RecipeVehicle } from './picture-recipe.ts';
 import { PictureScene, placeIn } from './picture-scene.ts';
-import { mapDifferences, mustMove, onGround, sameCoordinates, viewOptions, type PictureGraphics, type SceneChanges } from './picture-view.ts';
+import { mapDifferences, missingBlock, mustMove, onGround, sameCoordinates, viewOptions, type PictureGraphics, type SceneChanges } from './picture-view.ts';
 import { applyRemovals, type AppliedRemoval } from './removal-tool.ts';
 import type { RoadChange } from './road-changes.ts';
 import { GROUND_LOOKS } from './scenery.ts';
@@ -212,7 +211,12 @@ export function makeGameOpenPicture(host: GameOpenPictureHost) {
     function differences(): PictureDifference[] {
       const out: PictureDifference[] = [];
       const say = (what: PictureDifferenceKind, text: string) => void out.push({ what, text });
-      const blocks = mapDifferences(recipe.versions.map, mapVersion(host, recipe.camera), blockAt);
+      const open = openBlocks(host);
+      const mapAt = (e: number, n: number): MapAt => {
+        const { x, z } = placeIn(w!.origin, { e, n, height: 0 });
+        return host.mapAt(x, z);
+      };
+      const blocks = mapDifferences(recipe.versions.map, mapVersion(host, recipe.camera), (id) => missingBlock(id, open, mapAt));
       if (blocks.other) say('map', t('game.opened.different.map'));
       if (blocks.gone || eyeAt === 'none' || personAt === 'none') say('place', t('game.opened.different.place'));
       recipe.vehicles.forEach(({ model }, i) => {
@@ -236,18 +240,6 @@ export function makeGameOpenPicture(host: GameOpenPictureHost) {
       if (m) say('models', t('game.opened.different.models'));
       return out;
     }
-  }
-
-  /** What this map has in the middle of a block; undefined for an id that is not of the Swiss grid: nobody knows where it is. */
-  function blockAt(id: string): MapAt | undefined {
-    let block: Block;
-    try {
-      block = parseBlockId(id);
-    } catch {
-      return undefined;
-    }
-    const { x, z } = placeIn(game.worldPkg!.origin, { e: block.e + BLOCK_SIZE / 2, n: block.n + BLOCK_SIZE / 2, height: 0 });
-    return host.mapAt(x, z);
   }
 
   /** The options as they are in effect without a picture (the quality can be one for this visit). */

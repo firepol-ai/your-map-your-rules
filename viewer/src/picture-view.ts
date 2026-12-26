@@ -2,6 +2,7 @@
  * What opening a picture (game-open-picture.ts) decides, without the game: which options show with each choice of the
  * graphics, whether the map is another version, and where a vehicle stands when the ground under it has changed. Pure.
  */
+import { BLOCK_SIZE, parseBlockId, type Block } from '../../tools/lib/blocks.ts';
 import { QUALITIES } from './graphics.ts';
 import type { MapAt } from './map-screen.ts';
 import type { PictureOption, PictureOptions, PictureRecipe, RecipeCoordinates, RecipeVehicle } from './picture-recipe.ts';
@@ -47,22 +48,44 @@ export function sameCoordinates(a: RecipeCoordinates, b: RecipeCoordinates): boo
 
 type MapVersion = PictureRecipe['versions']['map'];
 
+/** A block that the open map has now, in the view or not; `area`: where its race build says that it is. */
+export interface OpenBlock {
+  id: string;
+  area?: { minE: number; minN: number; maxE: number; maxN: number };
+}
+
+/**
+ * Why a block of the picture is not among those in the view now: `other`: the map there has another id; `gone`: there is
+ * no map. Undefined: it is open behind the camera, not open yet, or nobody can tell (a map without ids).
+ */
+export function missingBlock(id: string, open: readonly OpenBlock[], mapAt: (e: number, n: number) => MapAt): 'other' | 'gone' | undefined {
+  if (open.some((b) => b.id === id)) return undefined;
+  let block: Block;
+  try {
+    block = parseBlockId(id);
+  } catch {
+    // a package of its own, not a block of the grid
+    return open.length ? 'other' : undefined;
+  }
+  const [e, n] = [block.e + BLOCK_SIZE / 2, block.n + BLOCK_SIZE / 2];
+  if (open.some(({ area: a }) => a && e >= a.minE && e < a.maxE && n >= a.minN && n < a.maxN)) return 'other';
+  return mapAt(e, n) === 'none' ? 'gone' : undefined;
+}
+
 /**
  * How the blocks in the view differ from those of the picture: `other`: at least one is another version, or the map there
- * has another id; `gone`: this map does not have one of them. A published map opens its blocks one after the other, for
- * the picture as for now, so one that it can still open says nothing. `mapAt`: what this map has at the place of a block;
- * undefined for an id that is no place (a package of its own).
+ * has another id; `gone`: this map does not have one of them. `missing`: why a block is not in the view (`missingBlock`).
  */
-export function mapDifferences({ blocks: then, data }: MapVersion, { blocks: now, data: dataNow }: MapVersion, mapAt: (id: string) => MapAt | undefined): { other: boolean; gone: boolean } {
+export function mapDifferences({ blocks: then, data }: MapVersion, { blocks: now, data: dataNow }: MapVersion, missing: (id: string) => ReturnType<typeof missingBlock>): { other: boolean; gone: boolean } {
   // (a map without any ids: only the years of its data tell something)
   if (!Object.keys(then).length && !Object.keys(now).length) return { other: data !== dataNow, gone: false };
   let [other, gone] = [false, false];
   for (const [id, a] of Object.entries(then)) {
     const b = now[id];
     if (!b) {
-      const there = mapAt(id);
-      if (there === 'none') gone = true;
-      else if (there !== 'far') other = true;
+      const why = missing(id);
+      gone ||= why === 'gone';
+      other ||= why === 'other';
     }
     // (the ids of the layers say more than a revision: a block that was only published again is the same)
     else if (a.layers && b.layers) other ||= [...new Set([...Object.keys(a.layers), ...Object.keys(b.layers)])].some((k) => a.layers![k] !== b.layers![k]);
