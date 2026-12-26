@@ -48,6 +48,8 @@ export interface SplitRaceHost {
   askConfirm(question: string, onYes: () => void): void;
   /** Before a race everybody is in their vehicle, and nobody on a map or a teleport; returns who has no road below them (a place). */
   gather(): number | undefined;
+  /** A teleport that still waits, for example of a plugin, takes nobody to its point any more. */
+  stopJump(): void;
   /** How somebody does an action: with their gamepad, or with the keyboard. */
   hint(seat: Seat, id: ActionId): string;
   /** How they start the race at whose start they are. */
@@ -134,6 +136,7 @@ export function makeSplitRace(host: SplitRaceHost) {
       host.say(t('races.together.noRoad', { name: name(away) }));
       return false;
     }
+    host.stopJump();
     turn = again ? turn + 1 : 0;
     result.close();
     // (the race of the list can change while they drive)
